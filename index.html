@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0e0e10">
+  <title>Hub Soporte Moderadores</title>
+  <!-- Manifiesto obligatorio para APK / PWA -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-512.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: #0e0e10; color: #f5f5f7; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+
+    /* Pantalla de acceso independiente (sin depender de Telegram) */
+    #pantalla-bloqueo {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100dvh; padding: 24px; text-align: center; background: #0e0e10;
+    }
+    .logo-lock { margin-bottom: 18px; }
+    #pantalla-bloqueo h2 { color: #f5f5f7; margin-bottom: 8px; font-size: 22px; font-weight: 700; }
+    #pantalla-bloqueo p { color: #8e8e93; font-size: 14px; margin-bottom: 18px; line-height: 1.5; max-width: 320px; }
+    .login-form { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 10px; }
+    .login-input {
+      background: #18181b; padding: 13px 18px; border-radius: 999px;
+      font-size: 15px; color: #f5f5f7; border: 1px solid #27272a; outline: none; text-align: center;
+    }
+    .login-input:focus { border-color: #ffffff; }
+    .btn-copiar {
+      background: #ffffff; color: #0e0e10; border: none; padding: 13px 26px;
+      border-radius: 999px; font-weight: 700; cursor: pointer; font-size: 14.5px; margin-top: 4px;
+    }
+    .error-login { color: #fb7185; font-size: 12.5px; min-height: 18px; margin-top: 4px; }
+
+    /* Contenedor Principal */
+    #app-chat { display: none; flex-direction: column; height: 100dvh; background: #0e0e10; }
+
+    /* PANEL PRINCIPAL COMPLETO */
+    #vista-inicio {
+      display: none; flex: 1; flex-direction: column; justify-content: space-between;
+      overflow-y: auto; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); background: #0e0e10;
+    }
+    #vista-inicio.activa { display: flex; }
+    .hero-bienvenida { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 14px 12px 10px; }
+    .hero-logo-wrap {
+      width: 72px; height: 72px; border-radius: 22px; background: #18181b; border: 1px solid #27272a;
+      display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+    }
+    .hero-badge {
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px;
+      color: #a1a1aa; background: #1c1c1f; border: 1px solid #27272a; padding: 5px 14px;
+      border-radius: 999px; margin-bottom: 10px;
+    }
+    .hero-titulo { font-size: 22px; font-weight: 800; color: #ffffff; letter-spacing: -0.4px; margin-bottom: 6px; }
+    .hero-bienvenida-msg { font-size: 13.5px; color: #8e8e93; line-height: 1.45; max-width: 340px; }
+    .hero-bienvenida-msg strong { color: #f5f5f7; font-weight: 700; }
+
+    /* Acciones rápidas de Notificaciones y Descarga APK */
+    .acciones-app-bar {
+      display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 12px;
+    }
+    .btn-app-pill {
+      background: #1c1c1f; color: #f5f5f7; border: 1px solid #2e2e34; border-radius: 999px;
+      padding: 7px 14px; font-size: 12px; font-weight: 600; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-app-pill.activo-notif { border-color: #34d399; color: #34d399; }
+
+    .hub-cards { display: flex; flex-direction: column; gap: 9px; margin: 12px 0; }
+    .hub-card {
+      width: 100%; background: #18181b; border: 1px solid #27272a; border-radius: 20px;
+      padding: 14px 16px; display: flex; align-items: center; gap: 14px; text-align: left;
+      cursor: pointer; transition: transform 0.14s, background 0.18s; color: #f5f5f7;
+    }
+    .hub-card:active { transform: scale(0.985); background: #222226; }
+    .hub-card-icon {
+      width: 42px; height: 42px; border-radius: 999px; background: #242429; color: #f5f5f7;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .hub-card-icon svg { width: 19px; height: 19px; }
+    .hub-card-info { flex: 1; min-width: 0; }
+    .hub-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 3px; }
+    .hub-card-title { font-size: 15px; font-weight: 700; color: #ffffff; }
+    .hub-card-pill {
+      font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+      background: #242429; color: #d4d4d8; white-space: nowrap;
+    }
+    .hub-card-pill.ok { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+    .hub-card-desc { font-size: 12.5px; color: #8e8e93; line-height: 1.35; }
+    .hub-card-arrow { color: #71717a; font-size: 18px; font-weight: 600; flex-shrink: 0; }
+    .hub-footer-info { text-align: center; font-size: 11.5px; color: #636366; padding-top: 6px; }
+
+    /* HEADER INTERNO */
+    header#header-interno {
+      background-color: #0e0e10; padding: 10px 14px; border-bottom: 1px solid #1f1f23;
+      display: none; flex-direction: column; gap: 10px; flex-shrink: 0; z-index: 10;
+    }
+    header#header-interno.visible { display: flex; }
+    .header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .header-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .header-title { font-size: 15px; font-weight: 700; color: #ffffff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .btn-volver-hub {
+      background: #1c1c1f; color: #e4e4e7; border: 1px solid #2c2c30; border-radius: 999px;
+      padding: 6px 13px; font-size: 12.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .nav-espacios {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px;
+      background: #1c1c1f; padding: 4px; border-radius: 999px; border: 1px solid #26262a;
+    }
+    .tab-espacio {
+      background: transparent; border: none; color: #98989f; font-size: 12px; font-weight: 600;
+      padding: 8px 4px; border-radius: 999px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .tab-espacio.activo { background: #ffffff; color: #0e0e10; font-weight: 700; }
+    .stats-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .stat-pill {
+      font-size: 12px; font-weight: 600; padding: 5px 12px; border-radius: 999px;
+      display: inline-flex; align-items: center; gap: 6px; background: #18181b; color: #d4d4d8; border: 1px solid #27272a; cursor: pointer;
+    }
+    .dot-indicador { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+    .dot-pendiente { background: #a1a1aa; }
+    .dot-email { background: #f59e0b; }
+    .dot-error { background: #f43f5e; }
+
+    .vista-espacio { display: none; flex: 1; flex-direction: column; overflow: hidden; min-height: 0; }
+    .vista-espacio.activa { display: flex; }
+
+    .lista-mensajes {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+      background-color: #0e0e10; scroll-behavior: smooth;
+    }
+    .burbuja {
+      max-width: 89%; padding: 11px 14px; border-radius: 18px; position: relative;
+      word-wrap: break-word; font-size: 14.5px; line-height: 1.42; border: 1px solid #242428;
+    }
+    .burbuja.otro { background-color: #18181b; align-self: flex-start; border-top-left-radius: 6px; }
+    .burbuja.mio { background-color: #222227; border-color: #323238; align-self: flex-end; border-top-right-radius: 6px; }
+    .burbuja.estado-aprobado { border-color: rgba(52, 211, 153, 0.55); }
+    .burbuja.estado-error_email { border-color: rgba(251, 191, 36, 0.55); }
+    .burbuja.estado-error_general { border-color: rgba(251, 113, 133, 0.55); }
+    .burbuja.resaltado { box-shadow: 0 0 0 2px #ffffff, 0 0 18px rgba(255, 255, 255, 0.28); }
+    .autor { font-size: 12px; font-weight: 700; color: #a1a1aa; display: block; margin-bottom: 4px; }
+    .meta-info { display: flex; justify-content: space-between; align-items: center; margin-top: 7px; gap: 8px; }
+    .estado-badge { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+    .badge-aprobado { background: rgba(52, 211, 153, 0.14); color: #34d399; }
+    .badge-error_email { background: rgba(251, 191, 36, 0.14); color: #fbbf24; }
+    .badge-error_general { background: rgba(251, 113, 133, 0.14); color: #fb7185; }
+    .hora { font-size: 10.5px; color: #8e8e93; margin-left: auto; }
+    .acciones-msg { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+    .btn-estado {
+      background: #141417; color: #d4d4d8; border: 1px solid #2c2c32; border-radius: 999px;
+      padding: 5px 10px; font-size: 11.5px; font-weight: 500; cursor: pointer;
+    }
+    .btn-estado.activo-aprobado { background: #34d399; color: #0e0e10; font-weight: 700; }
+    .btn-estado.activo-error_email { background: #fbbf24; color: #0e0e10; font-weight: 700; }
+    .btn-estado.activo-error_general { background: #fb7185; color: #0e0e10; font-weight: 700; }
+
+    footer {
+      background-color: #0e0e10; padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+      display: flex; align-items: flex-end; gap: 8px; flex-shrink: 0; border-top: 1px solid #1f1f23;
+    }
+    .input-chat {
+      flex: 1; background-color: #18181b; border: 1px solid #27272a; border-radius: 22px;
+      padding: 10px 16px; color: #f5f5f7; font-size: 15px; outline: none; resize: none; min-height: 42px; max-height: 130px;
+    }
+    .btn-enviar-chat {
+      background-color: #ffffff; color: #0e0e10; border: none; width: 42px; height: 42px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; font-weight: bold;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Pantalla de acceso con PIN del equipo (funciona en Web y APK) -->
+  <div id="pantalla-bloqueo">
+    <div class="logo-lock">
+      <svg width="52" height="52" viewBox="0 0 36 36" fill="none">
+        <path d="M 15.52 20.20 Q 16.79 18.00 15.52 15.80 L 11.35 8.58 Q 10.09 6.41 8.84 8.58 L 3.82 17.27 Q 3.40 18.00 3.82 18.73 L 8.84 27.42 Q 10.09 29.59 11.35 27.42 Z" fill="#f5f5f7"/>
+        <path d="M 17.34 14.75 Q 18.61 16.95 21.15 16.95 L 29.48 16.95 Q 31.99 16.95 30.73 14.78 L 25.72 6.09 Q 25.30 5.36 24.46 5.36 L 14.42 5.36 Q 11.91 5.36 13.17 7.54 Z" fill="#f5f5f7"/>
+        <path d="M 21.15 19.05 Q 18.61 19.05 17.34 21.25 L 13.17 28.46 Q 11.91 30.64 14.42 30.64 L 24.46 30.64 Q 25.30 30.64 25.72 29.91 L 30.73 21.22 Q 31.99 19.05 29.48 19.05 Z" fill="#f5f5f7"/>
+      </svg>
+    </div>
+    <h2>Hub Soporte Moderadores</h2>
+    <p>Ingresa tu nombre y el código PIN del equipo para entrar:</p>
+    <div class="login-form">
+      <input type="text" id="login-nombre" class="login-input" placeholder="Tu nombre (ej. Ana)">
+      <input type="password" id="login-pin" class="login-input" placeholder="Código PIN de acceso" inputmode="numeric">
+      <button type="button" class="btn-copiar" onclick="iniciarSesionApp()">Entrar al Hub</button>
+      <div class="error-login" id="login-error"></div>
+    </div>
+  </div>
+
+  <!-- Pantalla Principal -->
+  <div id="app-chat">
+    <section id="vista-inicio" class="activa">
+      <div class="hero-bienvenida">
+        <span class="hero-badge">Panel de Moderación</span>
+        <h1 class="hero-titulo">Hub Soporte Moderadores</h1>
+        <p class="hero-bienvenida-msg">
+          ¡Hola, <strong id="saludo-usuario">Moderador</strong>! Selecciona un espacio:
+        </p>
+        <div class="acciones-app-bar">
+          <button type="button" class="btn-app-pill" id="btn-activar-notif" onclick="activarNotificacionesPush()">
+            🔔 Activar Notificaciones
+          </button>
+          <!-- Sube tu archivo soporte.apk a la carpeta /descargas/ de tu hosting -->
+          <a href="descargas/soporte.apk" download="SoporteModeradores.apk" class="btn-app-pill">
+            📲 Descargar APK Android
+          </a>
+        </div>
+      </div>
+
+      <div class="hub-cards">
+        <button type="button" class="hub-card" onclick="cambiarEspacio('soporte')">
+          <div class="hub-card-info">
+            <div class="hub-card-top">
+              <span class="hub-card-title">Soporte de Correos</span>
+              <span class="hub-card-pill" id="hub-pill-pendientes">0 sin revisión</span>
+            </div>
+            <p class="hub-card-desc">Revisión de emails, estados de aprobación y notas internas.</p>
+          </div>
+          <span class="hub-card-arrow">›</span>
+        </button>
+
+        <button type="button" class="hub-card" onclick="cambiarEspacio('chat')">
+          <div class="hub-card-info">
+            <div class="hub-card-top">
+              <span class="hub-card-title">Chat Moderadores</span>
+              <span class="hub-card-pill">Sala libre</span>
+            </div>
+            <p class="hub-card-desc">Conversación directa entre moderadores en tiempo real.</p>
+          </div>
+          <span class="hub-card-arrow">›</span>
+        </button>
+      </div>
+
+      <div class="hub-footer-info">
+        <button type="button" onclick="cerrarSesionApp()" style="background:none;border:none;color:#8e8e93;text-decoration:underline;cursor:pointer;">Cerrar sesión</button>
+      </div>
+    </section>
+
+    <header id="header-interno">
+      <div class="header-top">
+        <span class="header-title">Hub Soporte Moderadores</span>
+        <button type="button" class="btn-volver-hub" onclick="cambiarEspacio('inicio')">Inicio</button>
+      </div>
+      <nav class="nav-espacios">
+        <button type="button" class="tab-espacio" id="tab-soporte" onclick="cambiarEspacio('soporte')">Soporte</button>
+        <button type="button" class="tab-espacio" id="tab-chat" onclick="cambiarEspacio('chat')">Chat</button>
+      </nav>
+    </header>
+
+    <!-- ESPACIO 1: SOPORTE -->
+    <section id="vista-soporte" class="vista-espacio">
+      <div id="mensajes" class="lista-mensajes"></div>
+      <footer>
+        <textarea id="input-mensaje" class="input-chat" rows="1" placeholder="Escribe un correo o reporte..."></textarea>
+        <button class="btn-enviar-chat" onclick="enviarMensaje()">➤</button>
+      </footer>
+    </section>
+
+    <!-- ESPACIO 2: CHAT NORMAL -->
+    <section id="vista-chat" class="vista-espacio">
+      <div id="mensajes-chat-normal" class="lista-mensajes"></div>
+      <footer>
+        <textarea id="input-chat-normal" class="input-chat" rows="1" placeholder="Escribe un mensaje..."></textarea>
+        <button class="btn-enviar-chat" onclick="enviarMensajeChatNormal()">➤</button>
+      </footer>
+    </section>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, onChildChanged, update, set, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+    import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
+
+    // ==========================================
+    // 1. CONFIGURACIÓN DE ACCESO Y FIREBASE
+    // ==========================================
+    const PIN_EQUIPO = "2026"; // Cambia este código PIN secreto para tus moderadores
+    const VAPID_KEY = "PEGA_AQUI_TU_CLAVE_VAPID_DE_FIREBASE"; // Desde Firebase > Cloud Messaging > Web Push
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDOAL7wHJ7okNuk_Pc5ER7M76DYfiziq98",
+      authDomain: "chat-moderador.firebaseapp.com",
+      databaseURL: "https://chat-moderador-default-rtdb.firebaseio.com",
+      projectId: "chat-moderador",
+      storageBucket: "chat-moderador.firebasestorage.app",
+      messagingSenderId: "1029669158427",
+      appId: "1:1029669158427:web:7db2a9933c6cda025842be"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    let messaging = null;
+    try { messaging = getMessaging(app); } catch (e) {}
+
+    // Registrar Service Worker para PWA y APK
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+
+    let userId = localStorage.getItem("hub_uid") || "";
+    let userName = localStorage.getItem("hub_uname") || "";
+
+    if (userId && userName) {
+      mostrarApp();
+    }
+
+    window.iniciarSesionApp = function() {
+      const nombre = document.getElementById("login-nombre").value.trim();
+      const pin = document.getElementById("login-pin").value.trim();
+      const err = document.getElementById("login-error");
+
+      if (!nombre) { err.innerText = "Escribe tu nombre."; return; }
+      if (pin !== PIN_EQUIPO) { err.innerText = "Código PIN incorrecto."; return; }
+
+      userId = "mod_" + nombre.toLowerCase().replace(/[^a-z0-9]/g, "") + "_" + Math.floor(1000 + Math.random() * 9000);
+      userName = nombre;
+      localStorage.setItem("hub_uid", userId);
+      localStorage.setItem("hub_uname", userName);
+      mostrarApp();
+    };
+
+    window.cerrarSesionApp = function() {
+      localStorage.removeItem("hub_uid");
+      localStorage.removeItem("hub_uname");
+      location.reload();
+    };
+
+    function mostrarApp() {
+      document.getElementById("pantalla-bloqueo").style.display = "none";
+      document.getElementById("app-chat").style.display = "flex";
+      document.getElementById("saludo-usuario").innerText = userName;
+      iniciarChat();
+    }
+
+    // Activar Notificaciones Push Nativa (Android / Web)
+    window.activarNotificacionesPush = async function() {
+      if (!("Notification" in window)) {
+        alert("Este navegador no soporta notificaciones.");
+        return;
+      }
+      const permiso = await Notification.requestPermission();
+      if (permiso !== "granted") {
+        alert("Debes permitir las notificaciones en los ajustes de tu teléfono.");
+        return;
+      }
+      try {
+        const swReg = await navigator.serviceWorker.register("firebase-messaging-sw.js");
+        const token = await getToken(messaging, { vapidKey: VAPID_KEY, serviceWorkerRegistration: swReg });
+        if (token) {
+          // Guardamos el token del dispositivo en Firebase para poder notificarle
+          await set(ref(db, `tokens_push/${userId}`), {
+            nombre: userName,
+            token: token,
+            actualizado: Date.now()
+          });
+          const btn = document.getElementById("btn-activar-notif");
+          btn.classList.add("activo-notif");
+          btn.innerText = "✓ Notificaciones Activas";
+        }
+      } catch (err) {
+        console.error(err);
+        alert("Revisa que hayas configurado tu VAPID_KEY en el código.");
+      }
+    };
+
+    // Mostrar notificación si la app está abierta en primer plano
+    if (messaging) {
+      onMessage(messaging, (payload) => {
+        if (Notification.permission === "granted" && payload.notification) {
+          new Notification(payload.notification.title, {
+            body: payload.notification.body,
+            icon: "icon-512.png"
+          });
+        }
+      });
+    }
+
+    window.cambiarEspacio = function(nuevoEspacio) {
+      document.getElementById("vista-inicio").classList.toggle("activa", nuevoEspacio === "inicio");
+      document.getElementById("header-interno").classList.toggle("visible", nuevoEspacio !== "inicio");
+      document.querySelectorAll(".vista-espacio").forEach(s => s.classList.remove("activa"));
+      document.querySelectorAll(".tab-espacio").forEach(t => t.classList.remove("activo"));
+      if (nuevoEspacio !== "inicio") {
+        document.getElementById(`vista-${nuevoEspacio}`)?.classList.add("activa");
+        document.getElementById(`tab-${nuevoEspacio}`)?.classList.add("activo");
+      }
+    };
+
+    function iniciarChat() {
+      const mensajesRef = ref(db, "mensajes_moderadores");
+      const chatNormalRef = ref(db, "chat_general_moderadores");
+      const contSoporte = document.getElementById("mensajes");
+      const contChat = document.getElementById("mensajes-chat-normal");
+
+      onChildAdded(query(mensajesRef, limitToLast(200)), (snap) => {
+        const d = snap.val();
+        const div = document.createElement("div");
+        div.id = "msg-" + snap.key;
+        div.className = "burbuja " + (d.uid === userId ? "mio" : "otro") + (d.estado ? ` estado-${d.estado}` : "");
+        div.innerHTML = `
+          ${d.uid !== userId ? `<span class="autor">${d.nombre}</span>` : ""}
+          <div>${d.texto || ""}</div>
+          <div class="meta-info"><span class="hora">${d.hora || ""}</span></div>
+          <div class="acciones-msg">
+            <button class="btn-estado ${d.estado === 'aprobado' ? 'activo-aprobado' : ''}" onclick="cambiarEstado('${snap.key}', 'aprobado')">✓ Aprobado</button>
+            <button class="btn-estado ${d.estado === 'error_general' ? 'activo-error_general' : ''}" onclick="cambiarEstado('${snap.key}', 'error_general')">✕ Error</button>
+          </div>
+        `;
+        contSoporte.appendChild(div);
+        contSoporte.scrollTop = contSoporte.scrollHeight;
+      });
+
+      onChildChanged(mensajesRef, (snap) => {
+        const d = snap.val();
+        const div = document.getElementById("msg-" + snap.key);
+        if (div) div.className = "burbuja " + (d.uid === userId ? "mio" : "otro") + (d.estado ? ` estado-${d.estado}` : "");
+      });
+
+      onChildAdded(query(chatNormalRef, limitToLast(200)), (snap) => {
+        const d = snap.val();
+        const div = document.createElement("div");
+        div.className = "burbuja " + (d.uid === userId ? "mio" : "otro");
+        div.innerHTML = `
+          ${d.uid !== userId ? `<span class="autor">${d.nombre}</span>` : ""}
+          <div>${d.texto || ""}</div>
+          <div class="meta-info"><span class="hora">${d.hora || ""}</span></div>
+        `;
+        contChat.appendChild(div);
+        contChat.scrollTop = contChat.scrollHeight;
+      });
+
+      window.cambiarEstado = (key, estado) => {
+        update(ref(db, `mensajes_moderadores/${key}`), { estado, estadoPor: userName });
+      };
+
+      window.enviarMensaje = () => {
+        const inp = document.getElementById("input-mensaje");
+        if (!inp.value.trim()) return;
+        push(mensajesRef, {
+          uid: userId, nombre: userName, texto: inp.value.trim(),
+          hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          estado: "", timestamp: Date.now()
+        });
+        inp.value = "";
+      };
+
+      window.enviarMensajeChatNormal = () => {
+        const inp = document.getElementById("input-chat-normal");
+        if (!inp.value.trim()) return;
+        push(chatNormalRef, {
+          uid: userId, nombre: userName, texto: inp.value.trim(),
+          hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          timestamp: Date.now()
+        });
+        inp.value = "";
+      };
+    }
+  </script>
+</body>
+</html>
